@@ -1,0 +1,210 @@
+```html
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>¡A por el regalo!</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: grid;
+    place-items: center;
+    padding: 16px;
+    background: #102b3f;
+    color: white;
+    font-family: system-ui, sans-serif;
+  }
+  main { width: min(900px, 100%); text-align: center; }
+  canvas {
+    display: block;
+    width: 100%;
+    background: #dff5ff;
+    border: 4px solid white;
+    border-radius: 14px;
+    touch-action: manipulation;
+  }
+  button {
+    margin-top: 12px;
+    padding: 10px 22px;
+    font-size: 17px;
+    border: 0;
+    border-radius: 10px;
+    cursor: pointer;
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>🎄 ¡A por el regalo!</h1>
+  <p>Saltá los pinos con Espacio, ↑ o tocando la pantalla. ¡Jugá todo lo que puedas!</p>
+  <canvas id="juego" width="850" height="400"></canvas>
+  <button id="reiniciar">Jugar / reiniciar</button>
+</main>
+
+<script>
+const canvas = document.querySelector("#juego");
+const ctx = canvas.getContext("2d");
+
+let jugador, obstaculos, puntos, velocidad, espera, estado, animacion;
+let mejorPuntuacion = Number(localStorage.getItem("mejorNavidad") || 0);
+
+function iniciar() {
+  if (animacion) cancelAnimationFrame(animacion);
+
+  jugador = { x: 90, y: 297, ancho: 38, alto: 48, vy: 0, suelo: true };
+  obstaculos = [];
+  puntos = 0;
+  velocidad = 5;
+  espera = 70;
+  estado = "jugando";
+  dibujar();
+}
+
+function saltar() {
+  if (estado !== "jugando" || !jugador.suelo) return;
+  jugador.vy = -13;
+  jugador.suelo = false;
+}
+
+document.addEventListener("keydown", evento => {
+  if (evento.code === "Space" || evento.code === "ArrowUp") {
+    evento.preventDefault();
+    saltar();
+  }
+});
+
+canvas.addEventListener("pointerdown", saltar);
+document.querySelector("#reiniciar").addEventListener("click", iniciar);
+
+function dibujarPino(x, tam = 1) {
+  ctx.save();
+  ctx.translate(x, 325);
+  ctx.scale(tam, tam);
+
+  ctx.fillStyle = "#70451f";
+  ctx.fillRect(-5, 22, 10, 20);
+
+  ctx.fillStyle = "#087b46";
+  ctx.beginPath();
+  ctx.moveTo(0, -25);
+  ctx.lineTo(-22, 15);
+  ctx.lineTo(22, 15);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.moveTo(0, -9);
+  ctx.lineTo(-26, 30);
+  ctx.lineTo(26, 30);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function terminar() {
+  estado = "fin";
+  const resultado = Math.floor(puntos / 10);
+
+  if (resultado > mejorPuntuacion) {
+    mejorPuntuacion = resultado;
+    localStorage.setItem("mejorNavidad", mejorPuntuacion);
+  }
+
+  dibujarFondo();
+  dibujarMarcador();
+
+  ctx.fillStyle = "rgba(0, 0, 0, .72)";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = "white";
+  ctx.textAlign = "center";
+  ctx.font = "bold 34px system-ui";
+  ctx.fillText("¡Fin del juego!", canvas.width / 2, 155);
+  ctx.font = "22px system-ui";
+  ctx.fillText("Tu puntuación: " + resultado, canvas.width / 2, 200);
+  ctx.fillText("Mejor puntuación: " + mejorPuntuacion, canvas.width / 2, 240);
+  ctx.textAlign = "left";
+}
+
+function dibujarFondo() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = "#dff5ff";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  ctx.font = "28px sans-serif";
+  ctx.fillText("❄️", 170, 80);
+  ctx.fillText("❄️", 580, 125);
+
+  ctx.fillStyle = "white";
+  ctx.fillRect(0, 345, canvas.width, 55);
+  ctx.fillStyle = "#76b7d5";
+  ctx.fillRect(0, 345, canvas.width, 5);
+}
+
+function dibujarMarcador() {
+  ctx.fillStyle = "#16364a";
+  ctx.font = "bold 18px system-ui";
+  ctx.textAlign = "left";
+  ctx.fillText("Puntos: " + Math.floor(puntos / 10), 18, 30);
+  ctx.fillText("Récord: " + mejorPuntuacion, 175, 30);
+  ctx.fillText("Fase: " + (1 + Math.floor(puntos / 600)), 330, 30);
+}
+
+function dibujar() {
+  if (estado !== "jugando") return;
+
+  dibujarFondo();
+
+  jugador.vy += 0.65;
+  jugador.y += jugador.vy;
+
+  if (jugador.y >= 297) {
+    jugador.y = 297;
+    jugador.vy = 0;
+    jugador.suelo = true;
+  }
+
+  ctx.font = "38px sans-serif";
+  ctx.fillText("🧑‍🎄", jugador.x, jugador.y + jugador.alto);
+
+  puntos++;
+  const fase = 1 + Math.floor(puntos / 600);
+  velocidad = Math.min(12, 5 + fase * 0.45);
+  espera--;
+
+  if (espera <= 0) {
+    obstaculos.push({
+      x: canvas.width + 30,
+      tam: 0.85 + Math.random() * 0.3
+    });
+    espera = Math.max(38, 100 - Math.min(fase * 5, 55) + Math.random() * 30);
+  }
+
+  for (const pino of obstaculos) {
+    pino.x -= velocidad;
+    dibujarPino(pino.x, pino.tam);
+
+    const anchoPino = 26 * pino.tam;
+    if (
+      pino.x - anchoPino < jugador.x + jugador.ancho - 8 &&
+      pino.x + anchoPino > jugador.x + 8 &&
+      jugador.y + jugador.alto > 300
+    ) {
+      terminar();
+      return;
+    }
+  }
+
+  obstaculos = obstaculos.filter(pino => pino.x > -40);
+  dibujarMarcador();
+  animacion = requestAnimationFrame(dibujar);
+}
+
+iniciar();
+</script>
+</body>
+</html>
+```
